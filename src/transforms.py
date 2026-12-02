@@ -11,7 +11,7 @@ from torchvision.transforms import v2
 # The standard average pixel intensity (mean brightness) across the ImageNet dataset is [0.485, 0.456, 0.406] for the Red, Green, and Blue channels on a normalized [0, 1] scale.
 MEAN = [0.485, 0.456, 0.406]
 
-# is how much the values typically spread around that average, per channel.
+# Is how much the values typically spread around that average, per channel.
 STD = [0.229, 0.224, 0.225] 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,23 +33,25 @@ def resolve_data_dir(path):
     return nested if nested.is_dir() else path
 
 
-# it means preparing images for checking or using the model, 
+# It means preparing images for checking or using the model, 
 # as opposed to training it.
 def evaluation_transform(img_size):
-    return v2.transforms.Compose([
-        v2.transforms.Resize((img_size, img_size)), 
-        v2.transforms.ToTensor(), #immage to tensor number[0,1,2,3...]
-        v2.transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),# scale
+    return v2.Compose([
+        v2.Resize((img_size, img_size)), 
+        v2.ToImage(),
+        v2.ToDtype(torch.float32, scale=True), #immage to tensor number[0,1,2,3...]
+        v2.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),# scale
     ])
 
 def train_transform(img_size):
     # No horizontal flip: it turns a right hand into a left hand.
-    return v2.transforms.Compose([
-        v2.transforms.RandomResizedCrop(img_size, scale=(0.7, 1.0)),
-        v2.transforms.RandomRotation(15),
-        v2.transforms.ColorJitter(0.3, 0.3, 0.3),#adding small, controlled random variations to colour properties—such as hue, saturation, brightness, or contrast
-        v2.transforms.ToTensor(),
-        v2.transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+    return v2.Compose([
+        v2.RandomResizedCrop(img_size, scale=(0.7, 1.0)),
+        v2.RandomRotation(15),
+        v2.ColorJitter(0.3, 0.3, 0.3),#adding small, controlled random variations to colour properties—such as hue, saturation, brightness, or contrast
+        v2.ToImage(),
+        v2.ToDtype(torch.float32, scale=True),
+        v2.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
     ])
 
 #Parameter	Meaning
@@ -62,7 +64,7 @@ def train_transform(img_size):
 #limit=0	If above 0, use only that many images (for quick tests). 0 means all.
 
 def build_loaders(data_dir, img_size, batch_size, workers, val_frac=0.1, seed=42, limit=0):
-    """Deterministic train/val split (same seed => same split in train.py and evaluate.py)."""
+    """Deterministic train/val split (same seed => same split in train_model.py and evaluate.py)."""
     data_dir = resolve_data_dir(data_dir)
     train_full = datasets.ImageFolder(data_dir, transform=train_transform(img_size))
     evaluation_full = datasets.ImageFolder(data_dir, transform=evaluation_transform(img_size))
@@ -93,9 +95,9 @@ def build_model(arch, num_classes, pretrained=True):
     model.classifier[3] = nn.Linear(model.classifier[3].in_features, num_classes)
     return model
 
-# Rebuilds the trained model from the .pt file that train.py saved. Predict, evaluate, preview and export all use it.
-def load_checkpoint(path, device):
-    checkpoint = torch.load(path, map_location=device)
-    model = build_model(checkpoint["arch"], len(checkpoint["classes"]), pretrained=False)
-    model.load_state_dict(checkpoint["model"])
-    return model.to(device).eval(), checkpoint["classes"], checkpoint["img_size"]
+# Rebuilds the trained model from the .pt file that train_model.py saved. Predict, evaluate, preview and export all use it.
+def load_trained_model(path, device):
+    trained_model = torch.load(path, map_location=device)
+    model = build_model(trained_model["arch"], len(trained_model["classes"]), pretrained=False)
+    model.load_state_dict(trained_model["model"])
+    return model.to(device).eval(), trained_model["classes"], trained_model["img_size"]
