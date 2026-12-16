@@ -1,8 +1,8 @@
 .DS_Store
 .venv/
 __pycache__/
-source/*
-!source/.gitkeep
+sources/*
+!sources/.gitkeep
 models/*
 !models/.gitkeep
 reports/*
