@@ -30,6 +30,7 @@ def make_optimizer(model, frozen, lr_head, lr_full):
         return torch.optim.AdamW(model.classifier.parameters(), lr=lr_head)
     return torch.optim.AdamW(model.parameters(), lr=lr_full)
 
+
 def main():
     argumentParser = argparse.ArgumentParser()
     argumentParser.add_argument("--data", default=str(DEFAULT_SOURCE))
@@ -42,63 +43,64 @@ def main():
     argumentParser.add_argument("--val-frac", type=float, default=0.1)
     argumentParser.add_argument("--lr-head", type=float, default=1e-3)
     argumentParser.add_argument("--lr-full", type=float, default=1e-4)
+    argumentParser.add_argument("--sched", choices=["none", "cosine"], default="none",
+                    help="none = constant lr (original behaviour); cosine = decay lr-full to ~0 after the warmup")
     argumentParser.add_argument("--seed", type=int, default=42)
     argumentParser.add_argument("--limit", type=int, default=0, help="use only N images (quick test)")
     argumentParser.add_argument("--out", default=str(DEFAULT_MODEL))
     args = argumentParser.parse_args()
 
+    torch.manual_seed(args.seed)   # same starting weights for the new classifier head in every run
+  
     device = get_device()
     print("device:", device)
 
-
-    # The loaders feed batches of training and validation images, and classes is the list of 29 letters.
     train_loader, val_loader, classes = build_loaders(
-        args.data, args.img_size, args.batch, args.workers, args.val_frac,args.seed, args.limit)
+        args.data, args.img_size, args.batch, args.workers, args.val_frac, args.seed, args.limit)
     print(f"{len(classes)} classes: {classes}")
     print(f"train batches: {len(train_loader)}  val batches: {len(val_loader)}")
 
     # The model is MobileNetV3 with a 29-output head, moved to the device
     model = build_model(args.arch, len(classes)).to(device)
-   
+
     # criterion is the loss function: how wrong the model’s scores are for the true letter
     # label_smoothing=0.05 softens the target a little, so the model isn’t pushed to be 100% sure
     criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
-   
-    best_validation_accuracy, opt = 0.0, None
 
+    best_validation_accuracy, opt, sched = 0.0, None, None
     for epoch in range(args.epochs):
         if epoch == 0 or epoch == args.warmup:
             opt = make_optimizer(model, epoch < args.warmup, args.lr_head, args.lr_full)
+            sched = None
+            if args.sched == "cosine" and epoch >= args.warmup:
+                sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+                    opt, T_max=max(1, (args.epochs - args.warmup) * len(train_loader)),
+                    eta_min=args.lr_full * 0.01)
 
         model.train()
         running, seen = 0.0, 0
-        # This is the core of training. For each batch of 64 images it predicts, measures the error, works out how each weight should change, and updates the weights. running and seen add up the loss weighted by batch size, so the epoch average is correct even though the last batch is smaller.
         for x, y in train_loader:
             x, y = x.to(device), y.to(device)
-            opt.zero_grad() # clear old gradients
-            loss = criterion(model(x), y) # forward pass: predict, then measure error
-            loss.backward() # backward pass: compute gradients
-            opt.step() # update the weights
+            opt.zero_grad()
+            loss = criterion(model(x), y)
+            loss.backward()
+            opt.step()
+            if sched:
+                sched.step()
             running += loss.item() * x.size(0)
             seen += x.size(0)
 
-        # check on validation data:
-        # evaluate runs the model on the held-out images without updating anything. It returns the loss and the fraction of correct predictions. The print shows train_loss, val_loss and val_acc for the epoch. If train_loss keeps dropping but val_loss rises, the model is overfitting.
         val_loss, val_acc = evaluate(model, val_loader, criterion, device)
-        print(f"epoch {epoch + 1}/{args.epochs}  train_loss {running / seen:.4f}  "
+        print(f"epoch {epoch + 1}/{args.epochs}  lr {opt.param_groups[0]['lr']:.2e}  train_loss {running / seen:.4f}  "
               f"val_loss {val_loss:.4f}  val_acc {val_acc * 100:.2f}%")
 
-        # The checkpoint file is written only when validation accuracy beats the previous best. So asl_mobilenetv3.pt always holds the best epoch, not necessarily the last. It stores the weights, class names, architecture and image size, which is everything load_checkpoint needs.
         if val_acc > best_validation_accuracy:
             best_validation_accuracy = val_acc
             torch.save({"model": model.state_dict(), "classes": classes,
                         "arch": args.arch, "img_size": args.img_size}, args.out)
             print(f"  saved best model -> {args.out}")
 
-    # The final print shows the best validation accuracy achieved during training. This is useful for quickly assessing how well the model performed on unseen data.
-    print(f"best validation_accuracy: {best_validation_accuracy * 100:.2f}%")
-
-
+    print(f"best best_validation_accuracy: {best_validation_accuracy * 100:.2f}%")
 
 
 if __name__ == "__main__":
