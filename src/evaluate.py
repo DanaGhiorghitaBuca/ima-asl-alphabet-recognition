@@ -1,6 +1,6 @@
 """
-Class report + confusion matrix.
-Run command: python src/evaluate.py   (the same args --seed/--val-frac/--limit as train_model.py)
+Class report + confusion matrix
+Run command: python3 src/evaluate.py   (the same args --seed/--val-frac/--limit as train_model.py)
 """
 
 import argparse

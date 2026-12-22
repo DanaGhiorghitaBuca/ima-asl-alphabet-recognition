@@ -1,9 +1,8 @@
 """
-Export the trained model for mobile. Normalisation is baked in, so the app
-only feeds an RGB image scaled to 0..1
+Export the trained model to TorchScript or ONNX format, with the normalization built in.
 
-Run:  python src/output.py --format torchscript
-      python src/output.py --format onnx
+Run:  python3 src/output.py --format torchscript
+      python3 src/output.py --format onnx
 """
 
 import argparse
