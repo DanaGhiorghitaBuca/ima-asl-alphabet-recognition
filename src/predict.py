@@ -1,7 +1,7 @@
 """
 Predict for one image or every image in a folder.
-Run:  python src/predict.py path/to/photo.jpg
-      python src/predict.py data/asl_alphabet_test
+Run:  python3 src/predict.py path/to/photo.jpg
+      python3 src/predict.py data/asl_alphabet_test
 """
 
 import argparse

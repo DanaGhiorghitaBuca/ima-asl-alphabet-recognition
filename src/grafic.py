@@ -2,7 +2,7 @@
 
 Run:  python3 src/grafic.py
       python3 src/grafic.py --image sources/asl_alphabet_test/asl_alphabet_test/A_test.jpg --limit 30000
-Saves reports/grafic.png (use the same --seed/--val-frac/--limit as in training).
+Saves reports/grafic.png (use the same --seed/--val-frac/--limit as in train_model.py)
 """
 import torch
 

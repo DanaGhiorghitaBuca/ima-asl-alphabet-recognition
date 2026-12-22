@@ -1,6 +1,7 @@
-""" Training script for ASL alphabet recognition. MobileNetV3 model. 
+""" Training script for ASL alphabet recognition 
+    MobileNetV3 model
 
-Run command :  python src/train_model.py  
+Run command :  python3 src/train_model.py  
 """
 
 
