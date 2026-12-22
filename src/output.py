@@ -10,7 +10,6 @@ import argparse
 import torch
 import torch.nn as nn
 
-
 from transforms import DEFAULT_MODEL, MEAN, ROOT, load_trained_model
 
 class Wrapped(nn.Module):
@@ -25,10 +24,10 @@ class Wrapped(nn.Module):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default=str(DEFAULT_MODEL))
-    ap.add_argument("--format", choices=["torchscript", "onnx"], default="onnx")
-    args = ap.parse_args()
+    argument_parser = argparse.ArgumentParser()
+    argument_parser.add_argument("--model", default=str(DEFAULT_MODEL))
+    argument_parser.add_argument("--format", choices=["torchscript", "onnx"], default="onnx")
+    args = argument_parser.parse_args()
 
     model, classes, size = load_trained_model(args.model, torch.device("cpu"))
     wrapped = Wrapped(model).eval()
@@ -40,6 +39,8 @@ def main():
         traced = torch.jit.trace(wrapped, example)
         traced.save(str(out_dir / "asl_mobilenetv3.torchscript.pt"))
     elif args.format == "onnx":
+        # enable full graph optimizations. Combine operators (like Conv + BatchNorm + HardSwish) to speed up execution.
+        torch.onnx.GraphOptimizationLevel.ORT_ENABLE_ALL
         torch.onnx.export(wrapped, example, str(out_dir / "asl_mobilenetv3.onnx"),
                           input_names=["image"], output_names=["logits"], opset_version=17)
     else:
