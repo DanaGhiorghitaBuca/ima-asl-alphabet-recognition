@@ -19,3 +19,9 @@ scikit-learn
 
 # Matplotlib is a comprehensive library for creating static, animated, and interactive visualizations in Python.
 matplotlib
+
+# ONNX Runtime is a cross-platform, high performance scoring engine for Open Neural Network Exchange (ONNX) models.
+onnx<1.17
+onnxruntime<1.20
+onnxconverter-common
+ml_dtypes<0.5
