@@ -4,6 +4,8 @@ Run:  python3 src/grafic.py
       python3 src/grafic.py --image sources/asl_alphabet_test/asl_alphabet_test/A_test.jpg --limit 30000
 Saves reports/grafic.png (use the same --seed/--val-frac/--limit as in train_model.py)
 """
+from pathlib import Path
+
 import torch
 
 import argparse
@@ -60,7 +62,7 @@ def main():
     acc = accuracy_score(y_true, y_pred)
 
     # ---- single test image ----
-    img_path = args.image or find_image("A_test.jpg") 
+    img_path = Path(args.image) if args.image else find_image("A_test.jpg")
     img = Image.open(img_path).convert("RGB")
     with torch.no_grad():
         probs = torch.softmax(model(evaluation_transform(size)(img).unsqueeze(0).to(device))[0], 0)
